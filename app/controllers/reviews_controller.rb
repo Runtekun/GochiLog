@@ -1,15 +1,19 @@
 require "open-uri"
 
 class ReviewsController < ApplicationController
-  before_action :authenticate_user!
-  before_action :set_review, only: [ :show, :edit, :update, :destroy ]
+  # 一覧（お店を探す）だけはログインなしで見られる
+  before_action :authenticate_user!, except: [ :index ]
+  before_action :set_review, only: [ :show ]
+  before_action :correct_user, only: [ :edit, :update, :destroy ]
   before_action :set_genres, only: [ :new, :create, :edit, :update ]
 
 
   def index
     @q = Review.ransack(params[:q])
     @reviews = @q.result.includes(:user, :shop, :genre).order(created_at: :desc).page(params[:page]).per(12)
-    @autocomplete_items = Shop.pluck(:name) + User.pluck(:name) + Genre.pluck(:name)
+    # ユーザー関連はログイン必須なので、未ログインの人にはユーザー名の候補を出さない
+    @autocomplete_items = Shop.pluck(:name) + Genre.pluck(:name)
+    @autocomplete_items += User.pluck(:name) if user_signed_in?
   end
 
   def show
@@ -75,6 +79,12 @@ class ReviewsController < ApplicationController
     if @review.nil?
       redirect_to reviews_path, alert: "このレビューは削除されました"
     end
+  end
+
+  # 編集・更新・削除は投稿した本人だけができる
+  def correct_user
+    @review = current_user.reviews.find_by(id: params[:id])
+    redirect_to reviews_path, alert: "他のユーザーのレビューは編集・削除できません" unless @review
   end
 
   def review_params
