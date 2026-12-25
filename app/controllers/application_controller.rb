@@ -4,8 +4,9 @@ class ApplicationController < ActionController::Base
 
   protected
 
+  # ログイン前に開こうとしたページがあればそこへ、なければお店を探す画面へ
   def after_sign_in_path_for(resource)
-    reviews_path
+    stored_location_for(resource) || reviews_path
   end
 
   # nameカラムをユーザー登録の際に許可
