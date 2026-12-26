@@ -10,7 +10,18 @@ class ReviewsController < ApplicationController
 
   def index
     @q = Review.ransack(params[:q])
-    @reviews = @q.result.includes(:user, :shop, :genre).order(created_at: :desc).page(params[:page]).per(12)
+    @reviews = @q.result.with_card_assets.order(created_at: :desc).page(params[:page]).per(12)
+    @genres = Genre.order(:id)
+
+    # 検索・絞り込みをしていないときだけ「棚」を出す
+    @filtering = @q.conditions.any? || @q.sorts.any?
+    unless @filtering
+      @top_reviews = Review.with_card_assets.highly_rated.limit(5)
+      if user_signed_in? && current_user.following.exists?
+        @following_reviews = Review.with_card_assets.by_users(current_user.following).limit(5)
+      end
+    end
+
     # ユーザー関連はログイン必須なので、未ログインの人にはユーザー名の候補を出さない
     @autocomplete_items = Shop.pluck(:name) + Genre.pluck(:name)
     @autocomplete_items += User.pluck(:name) if user_signed_in?
