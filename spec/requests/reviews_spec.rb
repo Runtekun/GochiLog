@@ -22,6 +22,77 @@ RSpec.describe "Reviews", type: :request do
         get reviews_path
         expect(response).to have_http_status(:ok)
       end
+
+      it "フォロー中の人がいれば「フォロー中の人の投稿」が表示される" do
+        followed = create(:user)
+        create(:relationship, follower: user, followed: followed)
+        create(:review, user: followed)
+        get reviews_path
+        expect(response.body).to include("フォロー中の人の投稿")
+      end
+
+      it "誰もフォローしていなければ「フォロー中の人の投稿」は表示されない" do
+        review
+        get reviews_path
+        expect(response.body).not_to include("フォロー中の人の投稿")
+      end
+    end
+
+    context "棚と絞り込み" do
+      let(:ramen) { create(:genre, name: "ラーメン") }
+      let(:cafe) { create(:genre, name: "カフェ") }
+
+      it "星4以上のレビューがあれば「評価が高いお店」が表示される" do
+        create(:review, rating: 5)
+        get reviews_path
+        expect(response.body).to include("評価が高いお店")
+      end
+
+      it "星3以下しかなければ「評価が高いお店」は表示されない" do
+        create(:review, rating: 3)
+        get reviews_path
+        expect(response.body).not_to include("評価が高いお店")
+      end
+
+      it "ジャンルで絞り込むと、そのジャンルだけが表示され棚は隠れる" do
+        ramen_review = create(:review, rating: 5, genre: ramen)
+        cafe_review = create(:review, rating: 5, genre: cafe)
+        get reviews_path, params: { q: { genre_id_eq: ramen.id } }
+        # 店名は検索候補にも出るので、カードのリンク先で判定する
+        expect(response.body).to include(review_path(ramen_review))
+        expect(response.body).not_to include(review_path(cafe_review))
+        expect(response.body).not_to include("評価が高いお店")
+        expect(response.body).to include("検索結果")
+      end
+
+      it "検索語が空なら絞り込み扱いにしない" do
+        create(:review, rating: 5)
+        get reviews_path, params: { q: { shop_name_or_user_name_or_genre_name_cont: "" } }
+        expect(response.body).to include("評価が高いお店")
+      end
+    end
+
+    context "ページネーション" do
+      # 新しい順に並ぶので、最初に作った1件だけが2ページ目に回る
+      let!(:oldest) { create(:review, created_at: 1.day.ago) }
+      let!(:newer) { create_list(:review, 12) }
+
+      it "13件以上あれば2ページ目へのリンクが出て、最も古い1件は1ページ目に出ない" do
+        get reviews_path
+        expect(response.body).to include("page=2")
+        expect(response.body).not_to include(%(href="#{review_path(oldest)}"))
+      end
+
+      it "2ページ目に最も古い1件が表示される" do
+        get reviews_path(page: 2)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(%(href="#{review_path(oldest)}"))
+      end
+
+      it "検索中も条件を保ったまま次のページへ進める" do
+        get reviews_path, params: { q: { rating_gteq: 1 } }
+        expect(response.body).to match(/href="[^"]*q%5Brating_gteq%5D=1[^"]*page=2|href="[^"]*page=2[^"]*q%5Brating_gteq%5D=1/)
+      end
     end
   end
 

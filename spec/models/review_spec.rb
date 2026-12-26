@@ -34,4 +34,25 @@ RSpec.describe Review, type: :model do
       end
     end
   end
+
+  describe "スコープ" do
+    describe ".highly_rated" do
+      it "星4以上だけを評価の高い順に返す" do
+        four = create(:review, rating: 4)
+        five = create(:review, rating: 5)
+        create(:review, rating: 3)
+        expect(Review.highly_rated).to eq [ five, four ]
+      end
+    end
+
+    describe ".by_users" do
+      it "指定したユーザーの投稿だけを新しい順に返す" do
+        author = create(:user)
+        old = create(:review, user: author, created_at: 2.days.ago)
+        recent = create(:review, user: author, created_at: 1.day.ago)
+        create(:review)
+        expect(Review.by_users(User.where(id: author.id))).to eq [ recent, old ]
+      end
+    end
+  end
 end

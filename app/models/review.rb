@@ -6,6 +6,13 @@ class Review < ApplicationRecord
     has_many :likes, dependent: :destroy
     has_many :comments, dependent: :destroy
 
+    # カード表示に必要な関連をまとめて読み込む（N+1対策）
+    scope :with_card_assets, -> { includes(:shop, :genre, image_attachment: :blob, user: { avatar_attachment: :blob }) }
+    # 星4以上を評価の高い順に
+    scope :highly_rated, -> { where(rating: 4..).order(rating: :desc, created_at: :desc) }
+    # 指定したユーザーたちの投稿を新しい順に
+    scope :by_users, ->(users) { where(user_id: users.select(:id)).order(created_at: :desc) }
+
     validates :body, presence: true
     validates :rating, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 5 }
 
