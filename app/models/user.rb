@@ -7,7 +7,7 @@ class User < ApplicationRecord
          :omniauthable, omniauth_providers: %i[google_oauth2]
 
   # ユーザーロールの定義（一般ユーザーと管理者）
-  enum role: { general: 0, admin: 1 }
+  enum :role, { general: 0, admin: 1 }
 
   has_many :reviews, dependent: :destroy
   has_many :likes, dependent: :destroy

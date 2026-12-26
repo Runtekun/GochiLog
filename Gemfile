@@ -1,7 +1,7 @@
 source "https://rubygems.org"
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
-gem "rails", "~> 7.2.1"
+gem "rails", "~> 8.1.4"
 # The original asset pipeline for Rails [https://github.com/rails/sprockets-rails]
 gem "sprockets-rails"
 # Use postgresql as the database for Active Record
@@ -61,7 +61,7 @@ gem "tailwindcss-rails"
 gem "tailwindcss-ruby", "3.4.17"
 
 # brakenmanをアップデートして、セキュリティの脆弱性を修正するために、バージョン8.0以上を指定
-gem "brakeman", "~> 8.0", require: false
+gem "brakeman", "~> 8.1", require: false
 
 # 認証
 gem "devise"
