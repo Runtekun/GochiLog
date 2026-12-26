@@ -1,6 +1,6 @@
 # GochiLog - CLAUDE.md
 
-グルメレビューアプリ。Rails 7.2 + PostgreSQL + Hotwire + Devise + Google Maps API。
+グルメレビューアプリ。Rails 8.1.4.1 + PostgreSQL + Hotwire + Devise + Google Maps API。
 
 ## 作業ルール
 
