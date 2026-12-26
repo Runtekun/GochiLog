@@ -91,7 +91,7 @@ RuboCop を導入し、コードスタイルの統一を CI で担保してい�
 
 | 分類 | 技術 |
 |------|------|
-| バックエンド | Ruby on Rails 7.2 |
+| バックエンド | Ruby on Rails 8.1.4.1 |
 | フロントエンド | Tailwind CSS / Hotwire（Turbo + Stimulus） |
 | データベース | PostgreSQL |
 | 認証 | Devise + OmniAuth（Google） |
