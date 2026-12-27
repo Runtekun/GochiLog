@@ -1,8 +1,11 @@
-<div id="comment_form">
-  <%= form_with model: [review, comment], data: { turbo_stream: true }, class: "flex gap-2 mt-4" do |f| %>
-    <%= f.text_area :body, rows: 2, placeholder: "コメントを入力...",
-        class: "flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none" %>
-    <%= f.submit "投稿",
-        class: "bg-orange-500 text-white px-4 py-2 rounded-lg text-sm hover:bg-orange-600 transition self-end cursor-pointer" %>
+<div id="comment_form" class="mt-4">
+  <%= form_with model: [review, comment], data: { turbo_stream: true } do |f| %>
+    <%= f.label :body, "コメントを書く", class: "block text-xs text-gray-500 mb-1.5" %>
+    <div class="flex gap-2 items-end">
+      <%= f.text_area :body, rows: 2, placeholder: "このお店の感想など",
+          class: "flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none" %>
+      <%= f.submit "送信",
+          class: "h-11 px-5 rounded-xl bg-orange-500 text-white text-sm font-bold hover:bg-orange-600 transition cursor-pointer" %>
+    </div>
   <% end %>
 </div>
