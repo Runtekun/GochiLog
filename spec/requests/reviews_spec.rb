@@ -111,6 +111,45 @@ RSpec.describe "Reviews", type: :request do
         get review_path(review)
         expect(response).to have_http_status(:ok)
       end
+
+      it "本文の改行が段落として表示される" do
+        review.update!(body: "1行目\n\n2行目")
+        get review_path(review)
+        expect(response.body).to include("<p>1行目</p>").and include("<p>2行目</p>")
+      end
+
+      it "同じジャンルの他のレビューが「同じジャンルのお店」に表示される" do
+        ramen = create(:genre, name: "ラーメン")
+        review.update!(genre: ramen)
+        other = create(:review, genre: ramen)
+        get review_path(review)
+        expect(response.body).to include("同じジャンルのお店")
+        expect(response.body).to include(%(href="#{review_path(other)}"))
+      end
+
+      it "ジャンルがなければ「同じジャンルのお店」は表示されない" do
+        create(:review)
+        get review_path(review)
+        expect(response.body).not_to include("同じジャンルのお店")
+      end
+
+      it "緯度・経度がなくても表示でき、地図とGoogleマップのリンクは出ない" do
+        # バリデーション追加前の古いデータを想定（DB上は NULL を許可している）
+        shop.update_columns(latitude: nil, longitude: nil)
+        get review_path(review)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include('id="map"')
+        expect(response.body).not_to include("Googleマップで開く")
+      end
+
+      it "自分の投稿なら編集・削除が出て、他人の投稿なら出ない" do
+        get review_path(review)
+        expect(response.body).to include(edit_review_path(review))
+
+        others = create(:review)
+        get review_path(others)
+        expect(response.body).not_to include(edit_review_path(others))
+      end
     end
 
     context "未ログインで詳細を開いてからログインした場合" do

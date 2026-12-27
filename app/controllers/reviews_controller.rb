@@ -28,6 +28,8 @@ class ReviewsController < ApplicationController
   end
 
   def show
+    @comments = @review.comments.includes(user: { avatar_attachment: :blob }).order(created_at: :desc)
+    @same_genre_reviews = Review.same_genre_as(@review).with_card_assets.limit(4)
   end
 
   def new

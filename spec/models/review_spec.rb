@@ -54,5 +54,22 @@ RSpec.describe Review, type: :model do
         expect(Review.by_users(User.where(id: author.id))).to eq [ recent, old ]
       end
     end
+
+    describe ".same_genre_as" do
+      let(:ramen) { create(:genre, name: "ラーメン") }
+
+      it "同じジャンルの他のレビューだけを新しい順に返す（自分自身は含まない）" do
+        target = create(:review, genre: ramen)
+        old = create(:review, genre: ramen, created_at: 2.days.ago)
+        recent = create(:review, genre: ramen, created_at: 1.day.ago)
+        create(:review, genre: create(:genre, name: "カフェ"))
+        expect(Review.same_genre_as(target)).to eq [ recent, old ]
+      end
+
+      it "ジャンルがないレビューなら空を返す" do
+        create(:review)
+        expect(Review.same_genre_as(create(:review))).to be_empty
+      end
+    end
   end
 end
