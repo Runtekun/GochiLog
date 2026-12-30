@@ -30,4 +30,38 @@ RSpec.describe Shop, type: :model do
       expect { shop.destroy }.to change(Review, :count).by(-1)
     end
   end
+
+  describe "マップ用" do
+    it ".for_map はレビューのあるお店だけを返す" do
+      with_review = create(:review).shop
+      create(:shop)
+      expect(Shop.for_map).to eq [ with_review ]
+    end
+
+    it ".for_map は緯度・経度がありえない値のお店を除く" do
+      valid = create(:review).shop
+      create(:review).shop.update_columns(latitude: 23.0, longitude: 234.0)
+      expect(Shop.for_map).to eq [ valid ]
+    end
+
+    it ".ranked_for_map は平均評価の高い順に並べる" do
+      low = create(:review, rating: 3).shop
+      high = create(:review, rating: 5).shop
+      expect(Shop.ranked_for_map).to eq [ high, low ]
+    end
+
+    it "#average_rating はレビューの平均を小数1桁で返す" do
+      shop = create(:shop)
+      create(:review, shop: shop, rating: 5)
+      create(:review, shop: shop, rating: 4)
+      expect(shop.reload.average_rating).to eq 4.5
+    end
+
+    it "#featured_review はいちばん新しいレビューを返す" do
+      shop = create(:shop)
+      create(:review, shop: shop, created_at: 2.days.ago)
+      recent = create(:review, shop: shop, created_at: 1.day.ago)
+      expect(shop.reload.featured_review).to eq recent
+    end
+  end
 end
