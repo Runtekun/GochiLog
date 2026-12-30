@@ -1,95 +1,337 @@
-<div class="relative w-full" style="height: calc(100vh - 64px);">
-  <div id="map" class="w-full h-full"></div>
-  <button id="locate-btn"
-    class="absolute bottom-8 left-4 z-10 bg-white border border-gray-300 rounded-full shadow-md p-3 hover:bg-gray-50 transition"
-    title="現在地を表示">
-    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-      <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
-      <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
-    </svg>
-  </button>
+<% content_for :title, "マップでお店を探す | GochiLog" %>
+<% chip_on  = "bg-orange-500 text-white font-bold border-orange-500" %>
+<% chip_off = "bg-white text-gray-700 border-gray-300 hover:bg-gray-50" %>
+
+<div id="map-page" class="flex flex-col lg:flex-row lg:h-[calc(100vh-64px)]">
+  <%# 地図（スマホは上、PCは右） %>
+  <div class="relative order-first lg:order-last lg:flex-1">
+    <div id="map" class="w-full h-64 lg:h-full bg-gray-100 transition-[height] duration-300"></div>
+
+    <button type="button" id="locate-btn" aria-label="現在地を表示"
+      class="absolute right-4 bottom-4 lg:bottom-6 w-12 h-12 rounded-full bg-white shadow-md flex items-center justify-center hover:bg-gray-50 transition">
+      <svg aria-hidden="true" class="w-6 h-6 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+      </svg>
+    </button>
+
+    <button type="button" id="map-size-btn" aria-expanded="false"
+      class="lg:hidden absolute left-1/2 -translate-x-1/2 bottom-4 h-10 px-4 rounded-full bg-gray-900 text-white text-sm font-bold shadow-md">
+      地図を大きく見る
+    </button>
+  </div>
+
+  <%# お店のリスト（スマホは下、PCは左） %>
+  <aside class="bg-white lg:w-[440px] lg:shrink-0 lg:border-r border-gray-200 flex flex-col lg:min-h-0">
+    <div class="px-4 lg:px-5 pt-4 pb-3 border-b border-gray-100">
+      <div class="flex flex-wrap gap-2" role="group" aria-label="ジャンルで絞り込む">
+        <button type="button" data-genre-chip="" aria-pressed="true"
+          class="h-9 px-4 rounded-full border text-sm transition <%= chip_on %>">すべて</button>
+        <% @genres.each do |genre| %>
+          <button type="button" data-genre-chip="<%= genre.id %>" aria-pressed="false"
+            class="h-9 px-4 rounded-full border text-sm transition <%= chip_off %>"><%= genre.name %></button>
+        <% end %>
+      </div>
+      <div class="mt-3 flex items-baseline justify-between">
+        <h1 class="text-base font-bold text-gray-800">
+          お店 <span class="text-sm font-normal text-gray-500"><span id="visible-count"><%= @shops.size %></span>件</span>
+        </h1>
+        <span class="text-xs text-gray-500">評価が高い順</span>
+      </div>
+    </div>
+
+    <div class="lg:flex-1 lg:overflow-y-auto px-4 lg:px-5" id="shop-list-scroll">
+      <% if @shops.empty? %>
+        <p class="py-10 text-center text-sm text-gray-500">まだお店がありません</p>
+      <% else %>
+        <ul id="shop-list">
+          <% @shops.each do |shop| %>
+            <% review = shop.featured_review %>
+            <% area = review_area(shop.address) %>
+            <li data-shop-id="<%= shop.id %>" data-genre-id="<%= review.genre_id %>"
+                class="shop-item relative -mx-3 rounded-xl transition hover:bg-orange-50/60">
+              <%# カードを押すと地図がそのお店へズームする。詳細へは右下のリンクから %>
+              <button type="button" data-zoom-to="<%= shop.id %>" aria-label="<%= shop.name %>を地図で見る"
+                class="w-full flex gap-3 px-3 pt-3 pb-9 text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+                <%= image_tag (review.image.attached? ? review.image : "ogp.png"), alt: "", loading: "lazy",
+                    class: "w-24 h-24 rounded-xl object-cover bg-orange-50 shrink-0" %>
+                <span class="flex-1 min-w-0">
+                  <span class="block font-bold text-gray-800 truncate"><%= shop.name %></span>
+                  <span class="block mt-0.5 text-xs text-gray-500 truncate">
+                    <span class="text-amber-500 font-bold">★ <%= shop.average_rating %></span>
+                    <% if review.genre %> · <%= review.genre.name %><% end %>
+                    <% if area %> · <%= area %><% end %>
+                  </span>
+                  <span class="block mt-1.5 text-sm leading-relaxed text-gray-600 line-clamp-2">「<%= truncate(review.body, length: 60) %>」</span>
+                </span>
+              </button>
+              <%= link_to "レビューを見る ›", review_path(review),
+                  class: "absolute right-3 bottom-2 text-sm font-bold text-orange-600 hover:underline" %>
+            </li>
+          <% end %>
+        </ul>
+        <p id="shop-list-empty" class="hidden py-10 text-center text-sm text-gray-500">このジャンルのお店はまだありません</p>
+      <% end %>
+    </div>
+  </aside>
 </div>
 
 <% content_for :head do %>
   <meta name="turbo-visit-control" content="reload">
 <% end %>
 
+<%# ピン用のデータ。名前などの文字は JS で textContent / title として扱い、HTML には入れない %>
+<script type="application/json" id="shops-data"><%= raw json_escape(@shops.map { |shop|
+  { id: shop.id, name: shop.name, lat: shop.latitude.to_f, lng: shop.longitude.to_f,
+    rating: shop.average_rating, genre_id: shop.featured_review.genre_id }
+}.to_json) %></script>
+
 <script>
-const shopsData = <%= @shops_json.html_safe %>;
-
 function initMap() {
-  const map = new google.maps.Map(document.getElementById("map"), {
-    center: { lat: 35.6812, lng: 139.7671 },
-    zoom: 12
-  });
+  const shops = JSON.parse(document.getElementById("shops-data").textContent)
+  const mapEl = document.getElementById("map")
+  const map = new google.maps.Map(mapEl, {
+    center: { lat: 36.7, lng: 138.5 },
+    zoom: 5,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: false
+  })
 
-  let currentLocationMarker = null;
+  const ORANGE = "#ea580c"
+  const DARK = "#5b3a29" // 選んだピン（エスプレッソ色）
+  // ★評価を書いた楕円形のピン（しっぽの先がお店の位置）
+  // 形と数字を1枚の画像にまとめて、ピンが重なっても数字が他のピンに乗らないようにする
+  // 画像に入れるのは評価の数字だけ（店名などは入れない）
+  const iconCache = new Map()
+  const pinIcon = (rating, color) => {
+    const key = `${rating}-${color}`
+    if (!iconCache.has(key)) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="38" viewBox="0 0 60 38">` +
+        `<path d="M16 2 H44 A14 14 0 0 1 44 30 H35 L30 36 L25 30 H16 A14 14 0 0 1 16 2 Z" fill="${color}" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>` +
+        `<text x="30" y="20.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif" font-size="13" font-weight="700" fill="#ffffff">★${rating}</text>` +
+        `</svg>`
+      iconCache.set(key, {
+        url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+        scaledSize: new google.maps.Size(60, 38),
+        anchor: new google.maps.Point(30, 36)
+      })
+    }
+    return iconCache.get(key)
+  }
 
+  const items = new Map()
+  document.querySelectorAll(".shop-item").forEach((li) => items.set(li.dataset.shopId, li))
+
+  let selectedId = null
+  let currentGenre = ""
+  const markers = new Map()
+
+  // 選んだお店のカード：選んだピンと同じエスプレッソ色の枠と、クリーム色の背景で目立たせる
+  const SELECTED_CARD = ["bg-[#fbf3e8]", "ring-2", "ring-inset", "ring-[#5b3a29]"]
+  const select = (id, { scroll = false } = {}) => {
+    if (selectedId && markers.has(selectedId)) {
+      markers.get(selectedId).setIcon(pinIcon(markers.get(selectedId).rating, ORANGE))
+      markers.get(selectedId).setZIndex(1)
+      items.get(selectedId)?.classList.remove(...SELECTED_CARD)
+    }
+    selectedId = id
+    if (!id) return
+    markers.get(id).setIcon(pinIcon(markers.get(id).rating, DARK))
+    markers.get(id).setZIndex(10)
+    const li = items.get(id)
+    if (li) {
+      li.classList.add(...SELECTED_CARD)
+      if (scroll) li.scrollIntoView({ behavior: "smooth", block: "center" })
+    }
+  }
+
+  shops.forEach((shop) => {
+    const id = String(shop.id)
+    const rating = Number(shop.rating).toFixed(1)
+    const marker = new google.maps.Marker({
+      position: { lat: shop.lat, lng: shop.lng },
+      map,
+      title: `${shop.name} ★${rating}`,
+      icon: pinIcon(rating, ORANGE),
+      zIndex: 1
+    })
+    marker.rating = rating
+    marker.genreId = shop.genre_id == null ? "" : String(shop.genre_id)
+    marker.addListener("click", () => select(id, { scroll: true }))
+    markers.set(id, marker)
+
+    const li = items.get(id)
+    if (li) {
+      li.addEventListener("mouseenter", () => select(id))
+      li.querySelector("[data-zoom-to]")?.addEventListener("click", () => {
+        select(id)
+        // スマホは地図がリストの上にあるので、地図が見える位置まで戻す
+        if (window.matchMedia("(max-width: 1023px)").matches) mapEl.scrollIntoView({ behavior: "smooth" })
+        flyTo(marker.getPosition())
+      })
+    }
+  })
+
+  // ---- お店へ移動するアニメーション ----
+  // 近いお店：ズームはそのままで、横に滑る
+  // 離れたお店：素早く引いて → 移動して → 素早く寄る
+  // 日本全体などの広い表示から：移動してから、ゆっくり1段ずつ寄る
+  const TARGET_ZOOM = 17
+  const WIDE_ZOOM = 10
+  let animToken = 0 // 新しい動きが始まったら、前の動きを止めるための番号
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
+
+  // 地図の中心を少しずつずらして、なめらかに移動する
+  const glide = (to, duration, token) => new Promise((resolve) => {
+    const from = map.getCenter()
+    const start = performance.now()
+    const frame = (now) => {
+      if (token !== animToken) return resolve(false)
+      const t = Math.min(1, (now - start) / duration)
+      const k = easeInOut(t)
+      map.setCenter({
+        lat: from.lat() + (to.lat() - from.lat()) * k,
+        lng: from.lng() + (to.lng() - from.lng()) * k
+      })
+      if (t < 1) requestAnimationFrame(frame)
+      else resolve(true)
+    }
+    requestAnimationFrame(frame)
+  })
+
+  // 1段ずつズームを変える
+  const zoomStepTo = async (target, interval, token) => {
+    while (token === animToken && map.getZoom() !== target) {
+      const zoom = map.getZoom()
+      map.setZoom(zoom + (zoom < target ? 1 : -1))
+      await wait(interval)
+    }
+    return token === animToken
+  }
+
+  // 今の中心とお店の両方が画面に収まるズームを計算する
+  const zoomToFitBoth = (pos) => {
+    const proj = map.getProjection()
+    const a = proj.fromLatLngToPoint(map.getCenter())
+    const b = proj.fromLatLngToPoint(pos)
+    const dx = Math.max(Math.abs(a.x - b.x), 1e-9)
+    const dy = Math.max(Math.abs(a.y - b.y), 1e-9)
+    const scale = Math.min(mapEl.clientWidth / dx, mapEl.clientHeight / dy) * 0.9
+    return Math.max(3, Math.floor(Math.log2(scale)))
+  }
+
+  // 今の中心からお店までが、画面上で何ピクセル離れているか
+  const pixelDistance = (pos) => {
+    const proj = map.getProjection()
+    const a = proj.fromLatLngToPoint(map.getCenter())
+    const b = proj.fromLatLngToPoint(pos)
+    return Math.hypot(a.x - b.x, a.y - b.y) * Math.pow(2, map.getZoom())
+  }
+
+  // 移動にかける時間は距離で決める（遠いほど長く。速さがいつも同じくらいに見えるように）
+  const glideDuration = (pos, pxPerSec, min, max) =>
+    Math.min(max, Math.max(min, (pixelDistance(pos) / pxPerSec) * 1000))
+
+  const flyTo = async (pos) => {
+    const token = ++animToken
+
+    if (map.getZoom() < WIDE_ZOOM) {
+      map.panTo(pos)
+      await wait(450)
+      await zoomStepTo(TARGET_ZOOM, 220, token)
+      return
+    }
+
+    // 画面の中にあるお店は、Googleマップの移動機能で滑らせる（自前より描画がなめらか）
+    if (map.getBounds()?.contains(pos)) {
+      map.panTo(pos)
+      return
+    }
+
+    const outZoom = Math.min(zoomToFitBoth(pos), map.getZoom())
+    if (!(await zoomStepTo(outZoom, 90, token))) return
+    if (!(await glide(pos, glideDuration(pos, 700, 800, 1300), token))) return
+    await zoomStepTo(TARGET_ZOOM, 90, token)
+  }
+
+  // 地図を自分で動かしたら、動きを止める
+  map.addListener("dragstart", () => { animToken++ })
+
+  // 最初は東京寄りを中心に、九州から北海道の南までが入るように地図を合わせる
+  const INITIAL_VIEW = new google.maps.LatLngBounds({ lat: 31.0, lng: 130.0 }, { lat: 42.5, lng: 147.0 })
+  map.fitBounds(INITIAL_VIEW, 0)
+
+  // ジャンルで、ピンとリストを出し分ける
+  const countEl = document.getElementById("visible-count")
+  const emptyEl = document.getElementById("shop-list-empty")
+  const refresh = () => {
+    let visible = 0
+    markers.forEach((marker, id) => {
+      const show = currentGenre === "" || marker.genreId === currentGenre
+      marker.setVisible(show)
+      items.get(id)?.classList.toggle("hidden", !show)
+      if (show) visible++
+    })
+    if (countEl) countEl.textContent = visible
+    if (emptyEl) emptyEl.classList.toggle("hidden", visible > 0)
+  }
+
+  const CHIP_ON = <%= raw chip_on.split.to_json %>
+  const CHIP_OFF = <%= raw chip_off.split.to_json %>
+  document.querySelectorAll("[data-genre-chip]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      currentGenre = chip.dataset.genreChip
+      document.querySelectorAll("[data-genre-chip]").forEach((c) => {
+        const on = c === chip
+        c.classList.remove(...(on ? CHIP_OFF : CHIP_ON))
+        c.classList.add(...(on ? CHIP_ON : CHIP_OFF))
+        c.setAttribute("aria-pressed", on)
+      })
+      refresh()
+    })
+  })
+
+  // スマホ：地図の大きさを切り替える
+  const sizeBtn = document.getElementById("map-size-btn")
+  sizeBtn.addEventListener("click", () => {
+    const big = mapEl.classList.toggle("h-[70vh]")
+    mapEl.classList.toggle("h-64", !big)
+    sizeBtn.textContent = big ? "リストを見る" : "地図を大きく見る"
+    sizeBtn.setAttribute("aria-expanded", big)
+    if (!big) document.getElementById("shop-list-scroll").scrollIntoView({ behavior: "smooth" })
+  })
+
+  // 現在地
+  let currentLocationMarker = null
   document.getElementById("locate-btn").addEventListener("click", () => {
     if (!navigator.geolocation) {
-      alert("このブラウザは位置情報に対応していません。");
-      return;
+      alert("このブラウザは位置情報に対応していません。")
+      return
     }
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        const pos = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        };
-        if (currentLocationMarker) currentLocationMarker.setMap(null);
+        const pos = { lat: position.coords.latitude, lng: position.coords.longitude }
+        if (currentLocationMarker) currentLocationMarker.setMap(null)
         currentLocationMarker = new google.maps.Marker({
-          position: pos,
-          map: map,
-          title: "現在地",
-          icon: {
-            path: google.maps.SymbolPath.CIRCLE,
-            scale: 10,
-            fillColor: "#4285F4",
-            fillOpacity: 1,
-            strokeColor: "#ffffff",
-            strokeWeight: 2
-          }
-        });
-        map.panTo(pos);
-        map.setZoom(15);
+          position: pos, map, title: "現在地", zIndex: 20,
+          icon: { path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: "#2563eb", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2 }
+        })
+        animToken++
+        map.panTo(pos)
+        map.setZoom(15)
       },
       (error) => {
         const messages = {
           1: "位置情報の許可が拒否されています。ブラウザの設定を確認してください。",
           2: "位置情報を取得できませんでした。",
           3: "位置情報の取得がタイムアウトしました。もう一度お試しください。"
-        };
-        alert(messages[error.code] || "現在地を取得できませんでした。");
+        }
+        alert(messages[error.code] || "現在地を取得できませんでした。")
       },
       { timeout: 30000, maximumAge: 300000, enableHighAccuracy: false }
-    );
-  });
-
-  shopsData.forEach(shop => {
-    const marker = new google.maps.Marker({
-      position: { lat: shop.latitude, lng: shop.longitude },
-      map: map,
-      title: shop.name,
-      icon: {
-        url: "https://maps.google.com/mapfiles/ms/icons/restaurant.png"
-      }
-    });
-
-    const infoWindow = new google.maps.InfoWindow({
-      content: `
-        <div style="min-width:150px; padding:4px">
-          <strong>${shop.name}</strong><br>
-          ${shop.review_id
-            ? `<a href="/reviews/${shop.review_id}" style="color:#f97316">レビューを見る →</a>`
-            : ""}
-        </div>
-      `
-    });
-
-    marker.addListener("click", () => {
-      infoWindow.open(map, marker);
-    });
-  });
+    )
+  })
 }
 </script>
 <script src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_MAPS_API_KEY'] %>&callback=initMap" async defer></script>
