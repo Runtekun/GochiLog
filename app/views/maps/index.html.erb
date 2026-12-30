@@ -7,8 +7,9 @@
   <div class="relative order-first lg:order-last lg:flex-1">
     <div id="map" class="w-full h-64 lg:h-full bg-gray-100 transition-[height] duration-300"></div>
 
-    <button type="button" id="locate-btn" aria-label="現在地を表示"
-      class="absolute right-4 bottom-4 lg:bottom-6 w-12 h-12 rounded-full bg-white shadow-md flex items-center justify-center hover:bg-gray-50 transition">
+    <%# 現在地ボタン。地図の初期化時に Google マップのボタンの並びへ入れる（ズームボタンと重ならないように） %>
+    <button type="button" id="locate-btn" aria-label="現在地を表示" title="現在地を表示"
+      class="hidden m-2.5 w-10 h-10 rounded-full bg-white shadow-md items-center justify-center hover:bg-gray-50 transition">
       <svg aria-hidden="true" class="w-6 h-6 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
       </svg>
@@ -119,6 +120,13 @@ function initMap() {
     return iconCache.get(key)
   }
 
+  const isMobile = () => window.matchMedia("(max-width: 1023px)").matches
+
+  const locateBtn = document.getElementById("locate-btn")
+  map.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(locateBtn)
+  locateBtn.classList.remove("hidden")
+  locateBtn.classList.add("flex")
+
   const items = new Map()
   document.querySelectorAll(".shop-item").forEach((li) => items.set(li.dataset.shopId, li))
 
@@ -157,7 +165,11 @@ function initMap() {
     })
     marker.rating = rating
     marker.genreId = shop.genre_id == null ? "" : String(shop.genre_id)
-    marker.addListener("click", () => select(id, { scroll: true }))
+    marker.addListener("click", () => {
+      // スマホはリストが地図の下にあるので、スクロールすると地図が見えなくなる。PCだけリストを動かす
+      select(id, { scroll: !isMobile() })
+      flyTo(marker.getPosition())
+    })
     markers.set(id, marker)
 
     const li = items.get(id)
@@ -166,7 +178,7 @@ function initMap() {
       li.querySelector("[data-zoom-to]")?.addEventListener("click", () => {
         select(id)
         // スマホは地図がリストの上にあるので、地図が見える位置まで戻す
-        if (window.matchMedia("(max-width: 1023px)").matches) mapEl.scrollIntoView({ behavior: "smooth" })
+        if (isMobile()) mapEl.scrollIntoView({ behavior: "smooth" })
         flyTo(marker.getPosition())
       })
     }
@@ -244,8 +256,13 @@ function initMap() {
     }
 
     // 画面の中にあるお店は、Googleマップの移動機能で滑らせる（自前より描画がなめらか）
+    // まだ寄り切っていなければ、滑らせたあとに1段ずつ寄る
     if (map.getBounds()?.contains(pos)) {
       map.panTo(pos)
+      if (map.getZoom() < TARGET_ZOOM) {
+        await wait(400)
+        await zoomStepTo(TARGET_ZOOM, 180, token)
+      }
       return
     }
 
@@ -304,7 +321,7 @@ function initMap() {
 
   // 現在地
   let currentLocationMarker = null
-  document.getElementById("locate-btn").addEventListener("click", () => {
+  locateBtn.addEventListener("click", () => {
     if (!navigator.geolocation) {
       alert("このブラウザは位置情報に対応していません。")
       return
