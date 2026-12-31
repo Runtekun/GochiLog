@@ -4,6 +4,29 @@ class Shop < ApplicationRecord
     validates :name, presence: true
     validates :latitude, presence: true
     validates :longitude, presence: true
+    validates :place_id, uniqueness: true, allow_nil: true
+
+    # 投稿・編集で選ばれたお店を返す。
+    # Google の候補から選んだ（place_id がある）なら、同じお店を使い回して重複を作らない
+    def self.find_or_build_for(place_id:, name:, latitude:, longitude:, address:)
+      attrs = { name: name, latitude: latitude, longitude: longitude, address: address }
+      return new(attrs) if place_id.blank?
+
+      find_by(place_id: place_id) || new(attrs.merge(place_id: place_id))
+    end
+
+    # 編集フォームの値が、今のお店と違うお店を指しているか
+    def different_from?(place_id:, name:, latitude:, longitude:)
+      return place_id != self.place_id if place_id.present?
+
+      self.place_id.present? || name != self.name ||
+        latitude.to_f != self.latitude || longitude.to_f != self.longitude
+    end
+
+    # どのレビューにも使われなくなったら消す
+    def destroy_if_unused
+      destroy if reviews.reload.none?
+    end
 
     # マップ表示用：位置とレビューがあるお店を、表示に必要な関連と一緒に読み込む
     scope :for_map, -> {

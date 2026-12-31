@@ -35,24 +35,12 @@ class ReviewsController < ApplicationController
   end
 
   def create
-    # 新しいShopを作成してからReviewを作成
-    @shop = Shop.create!(
-      name: params[:shop_name],
-      latitude: params[:latitude],
-      longitude: params[:longitude],
-      address: params[:address]
-    )
+    @review = current_user.reviews.build(review_params)
+    @review.shop = Shop.find_or_build_for(**shop_params)
 
-    @review = @shop.reviews.build(review_params)
-    @review.user = current_user
-
-    # Shopの写真URLが提供されている場合は、レビューに写真を添付
-    attach_shop_photo(@review, params[:shop_photo_url])
-
-    if @review.save
+    if save_review_with_shop
       redirect_to reviews_path, notice: "レビューを投稿しました！"
     else
-      @shop.destroy
       render :new, status: :unprocessable_entity
     end
   end
@@ -61,16 +49,14 @@ class ReviewsController < ApplicationController
   end
 
   def update
-    @review.shop.update(
-      name: params[:shop_name],
-      latitude: params[:latitude],
-      longitude: params[:longitude],
-      address: params[:address]
-    ) if params[:shop_name].present? || params[:latitude].present?
+    old_shop = @review.shop
+    @review.assign_attributes(review_params)
+    # 別のお店が選ばれたら、お店そのものは書き換えずに、レビューが指すお店を差し替える
+    # （同じお店のほかのレビューまで変わらないように）
+    @review.shop = Shop.find_or_build_for(**shop_params) if shop_selection_present? && old_shop.different_from?(**shop_params.except(:address))
 
-    if @review.update(review_params)
-      # Shopの写真URLが提供されている場合は、レビューの写真を更新
-      replace_shop_photo(@review, params[:shop_photo_url]) unless params[:review][:image].present?
+    if save_review_with_shop
+      old_shop.destroy_if_unused if @review.shop != old_shop
       redirect_to @review, notice: "レビューを更新しました！"
     else
       render :edit, status: :unprocessable_entity
@@ -78,8 +64,10 @@ class ReviewsController < ApplicationController
   end
 
   def destroy
-    # レビューを削除すると同時に関連するShopも削除
-    @review.shop.destroy
+    # お店はほかのレビューと共有しているので、どのレビューにも使われなくなったときだけ消す
+    shop = @review.shop
+    @review.destroy
+    shop.destroy_if_unused
     redirect_to reviews_path, notice: "レビューを削除しました。"
   end
 
@@ -106,17 +94,32 @@ class ReviewsController < ApplicationController
     @genres = Genre.all
   end
 
-  # お店の写真（Google マップの写真のURL）を取り込む。取れなければ写真なしで続ける
-  def attach_shop_photo(review, url)
-    return if review.image.attached? || url.blank?
-    image = RemoteImage.fetch(url)
-    review.image.attach(io: image.io, filename: image.filename, content_type: image.content_type) if image
+  # 新しいお店ならお店も一緒に保存する。どちらかが保存できなければ両方取り消す
+  def save_review_with_shop
+    saved = ActiveRecord::Base.transaction do
+      shop_ok = @review.shop.persisted? || @review.shop.save
+      raise ActiveRecord::Rollback unless shop_ok && @review.save
+      true
+    end
+    return true if saved
+
+    @review.valid?
+    @review.errors.add(:base, "お店の場所を、候補から選ぶか地図で指定してください") if @review.shop&.errors&.any?
+    false
   end
 
-  # 新しい写真が取れたときだけ差し替える（取れなければ元の写真を残す）
-  def replace_shop_photo(review, url)
-    return if url.blank?
-    image = RemoteImage.fetch(url)
-    review.image.attach(io: image.io, filename: image.filename, content_type: image.content_type) if image
+  # フォームで選ばれたお店の情報
+  def shop_params
+    {
+      place_id: params[:place_id].presence,
+      name: params[:shop_name],
+      latitude: params[:latitude],
+      longitude: params[:longitude],
+      address: params[:address]
+    }
+  end
+
+  def shop_selection_present?
+    params[:shop_name].present? && params[:latitude].present? && params[:longitude].present?
   end
 end

@@ -64,4 +64,45 @@ RSpec.describe Shop, type: :model do
       expect(shop.reload.featured_review).to eq recent
     end
   end
+
+  describe "place_id でのまとめ" do
+    let(:attrs) { { name: "麺屋こがね", latitude: 35.68, longitude: 139.76, address: "東京都渋谷区" } }
+
+    it "同じ place_id のお店は作れない" do
+      create(:shop, place_id: "ChIJ_koga")
+      expect(build(:shop, place_id: "ChIJ_koga")).not_to be_valid
+    end
+
+    it "place_id がないお店はいくつでも作れる" do
+      create(:shop, place_id: nil)
+      expect(build(:shop, place_id: nil)).to be_valid
+    end
+
+    it ".find_or_build_for は同じ place_id のお店があればそれを返す" do
+      shop = create(:shop, place_id: "ChIJ_koga")
+      expect(Shop.find_or_build_for(place_id: "ChIJ_koga", **attrs)).to eq shop
+    end
+
+    it ".find_or_build_for は place_id がなければ新しいお店を返す" do
+      shop = Shop.find_or_build_for(place_id: nil, **attrs)
+      expect(shop).to be_new_record
+      expect(shop.name).to eq "麺屋こがね"
+    end
+
+    describe "#different_from?" do
+      let(:shop) { create(:shop, place_id: "ChIJ_koga", latitude: 35.68, longitude: 139.76, name: "麺屋こがね") }
+
+      it "同じ place_id なら同じお店" do
+        expect(shop.different_from?(place_id: "ChIJ_koga", name: "麺屋こがね", latitude: "35.68", longitude: "139.76")).to be false
+      end
+
+      it "違う place_id なら別のお店" do
+        expect(shop.different_from?(place_id: "ChIJ_other", name: "麺屋こがね", latitude: "35.68", longitude: "139.76")).to be true
+      end
+
+      it "place_id のあるお店から、地図で場所を動かしたら別のお店" do
+        expect(shop.different_from?(place_id: nil, name: "麺屋こがね", latitude: "35.69", longitude: "139.76")).to be true
+      end
+    end
+  end
 end

@@ -10,9 +10,9 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_04_20_134909) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_052448) do
   # These are extensions that must be enabled in order to support this database
-  enable_extension "plpgsql"
+  enable_extension "pg_catalog.plpgsql"
 
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
@@ -110,6 +110,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_04_20_134909) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "address"
+    t.string "place_id"
+    t.index ["place_id"], name: "index_shops_on_place_id", unique: true
   end
 
   create_table "users", force: :cascade do |t|

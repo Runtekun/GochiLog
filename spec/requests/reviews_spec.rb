@@ -187,11 +187,43 @@ RSpec.describe "Reviews", type: :request do
 
     before { sign_in user }
 
-    it "お店の写真のURLに許可していないものが来ても、通信せず画像なしで投稿される" do
-      expect(Net::HTTP).not_to receive(:start)
+    it "候補から選んだお店（place_id あり）がもうあれば、同じお店にまとめる" do
+      shop = create(:shop, place_id: "ChIJ_koga")
       expect {
-        post reviews_path, params: params.merge(shop_photo_url: "/etc/passwd")
-      }.to change(Review, :count).by(1)
+        post reviews_path, params: params.merge(place_id: "ChIJ_koga")
+      }.to change(Review, :count).by(1).and change(Shop, :count).by(0)
+      expect(Review.last.shop).to eq shop
+    end
+
+    it "初めてのお店なら place_id つきで新しく作る" do
+      expect {
+        post reviews_path, params: params.merge(place_id: "ChIJ_new")
+      }.to change(Shop, :count).by(1)
+      expect(Review.last.shop.place_id).to eq "ChIJ_new"
+    end
+
+    it "地図で場所を決めた（place_id なし）ときは、毎回新しいお店にする" do
+      create(:shop, name: "麺屋こがね")
+      expect { post reviews_path, params: params }.to change(Shop, :count).by(1)
+    end
+
+    it "レビューが保存できなければ、新しいお店も作らない" do
+      expect {
+        post reviews_path, params: params.merge(place_id: "ChIJ_new", review: { body: "", rating: 4 })
+      }.not_to change(Shop, :count)
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it "お店の場所がなければ、エラーを出してどちらも作らない" do
+      expect {
+        post reviews_path, params: params.merge(latitude: "", longitude: "")
+      }.not_to change { [ Review.count, Shop.count ] }
+      expect(response.body).to include("お店の場所を、候補から選ぶか地図で指定してください")
+    end
+
+    it "Google の写真を取り込まない（shop_photo_url は受け取らない）" do
+      expect(Net::HTTP).not_to receive(:start)
+      post reviews_path, params: params.merge(shop_photo_url: "https://maps.googleapis.com/photo")
       expect(Review.last.image).not_to be_attached
     end
   end
@@ -224,6 +256,40 @@ RSpec.describe "Reviews", type: :request do
   end
 
   describe "PATCH /reviews/:id" do
+    context "自分のレビュー" do
+      before { sign_in user }
+
+      let(:shared_shop) { create(:shop, name: "麺屋こがね", place_id: "ChIJ_koga") }
+      let(:review) { create(:review, user: user, shop: shared_shop) }
+      let!(:others_review) { create(:review, shop: shared_shop) }
+      let(:same_shop_params) do
+        { place_id: "ChIJ_koga", shop_name: "麺屋こがね", latitude: shared_shop.latitude, longitude: shared_shop.longitude }
+      end
+
+      it "お店を変えなければ、お店はそのまま" do
+        patch review_path(review), params: same_shop_params.merge(review: { body: "また行きたい" })
+        expect(review.reload.body).to eq "また行きたい"
+        expect(review.shop).to eq shared_shop
+      end
+
+      it "別のお店を選ぶと、レビューが指すお店だけが変わり、ほかの人のレビューのお店は変わらない" do
+        patch review_path(review), params: { place_id: "ChIJ_other", shop_name: "中華そば 一灯", latitude: 35.7, longitude: 139.7,
+                                             review: { body: "おいしかったです。" } }
+        expect(review.reload.shop.place_id).to eq "ChIJ_other"
+        expect(shared_shop.reload.name).to eq "麺屋こがね"
+        expect(others_review.reload.shop).to eq shared_shop
+      end
+
+      it "どのレビューにも使われなくなったお店は消す" do
+        others_review.destroy
+        expect {
+          patch review_path(review), params: { place_id: "ChIJ_other", shop_name: "中華そば 一灯", latitude: 35.7, longitude: 139.7,
+                                               review: { body: "おいしかったです。" } }
+        }.not_to change(Shop, :count)
+        expect(Shop.exists?(shared_shop.id)).to be false
+      end
+    end
+
     context "他のユーザーのレビュー" do
       before { sign_in create(:user) }
 
@@ -250,6 +316,16 @@ RSpec.describe "Reviews", type: :request do
         review
         expect { delete review_path(review) }.to change(Review, :count).by(-1)
         expect(response).to redirect_to(reviews_path)
+      end
+
+      it "同じお店にほかのレビューがあれば、お店は消さない" do
+        create(:review, shop: review.shop)
+        expect { delete review_path(review) }.not_to change(Shop, :count)
+      end
+
+      it "最後のレビューを消したら、お店も消す" do
+        review
+        expect { delete review_path(review) }.to change(Shop, :count).by(-1)
       end
     end
 
