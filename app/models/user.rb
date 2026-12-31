@@ -108,12 +108,8 @@ class User < ApplicationRecord
 
     # 初回ログイン時にGoogleのプロフィール画像をアバターとして保存
     if user.persisted? && !user.avatar.attached? && auth.info.image.present?
-      require "open-uri"
-      user.avatar.attach(
-        io: URI.open(auth.info.image),
-        filename: "avatar_#{auth.uid}.jpg",
-        content_type: "image/jpeg"
-      )
+      image = RemoteImage.fetch(auth.info.image)
+      user.avatar.attach(io: image.io, filename: "avatar_#{auth.uid}#{File.extname(image.filename)}", content_type: image.content_type) if image
     end
 
     user

@@ -179,6 +179,23 @@ RSpec.describe "Reviews", type: :request do
     end
   end
 
+  describe "POST /reviews" do
+    let(:params) do
+      { shop_name: "麺屋こがね", latitude: 35.68, longitude: 139.76, address: "東京都渋谷区",
+        review: { body: "おいしかった", rating: 4 } }
+    end
+
+    before { sign_in user }
+
+    it "お店の写真のURLに許可していないものが来ても、通信せず画像なしで投稿される" do
+      expect(Net::HTTP).not_to receive(:start)
+      expect {
+        post reviews_path, params: params.merge(shop_photo_url: "/etc/passwd")
+      }.to change(Review, :count).by(1)
+      expect(Review.last.image).not_to be_attached
+    end
+  end
+
   describe "GET /reviews/:id/edit" do
     context "未ログイン" do
       it "ログインページにリダイレクトされる" do

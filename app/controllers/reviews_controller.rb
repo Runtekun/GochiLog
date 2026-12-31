@@ -1,5 +1,3 @@
-require "open-uri"
-
 class ReviewsController < ApplicationController
   # 一覧（お店を探す）だけはログインなしで見られる
   before_action :authenticate_user!, except: [ :index ]
@@ -108,18 +106,17 @@ class ReviewsController < ApplicationController
     @genres = Genre.all
   end
 
+  # お店の写真（Google マップの写真のURL）を取り込む。取れなければ写真なしで続ける
   def attach_shop_photo(review, url)
     return if review.image.attached? || url.blank?
-    review.image.attach(io: URI.open(url), filename: "shop_photo.jpg", content_type: "image/jpeg")
-  rescue StandardError
-    # 写真取得失敗時はそのまま続行
+    image = RemoteImage.fetch(url)
+    review.image.attach(io: image.io, filename: image.filename, content_type: image.content_type) if image
   end
 
+  # 新しい写真が取れたときだけ差し替える（取れなければ元の写真を残す）
   def replace_shop_photo(review, url)
     return if url.blank?
-    review.image.purge if review.image.attached?
-    review.image.attach(io: URI.open(url), filename: "shop_photo.jpg", content_type: "image/jpeg")
-  rescue StandardError => e
-    Rails.logger.error "replace_shop_photo failed: #{e.message}"
+    image = RemoteImage.fetch(url)
+    review.image.attach(io: image.io, filename: image.filename, content_type: image.content_type) if image
   end
 end

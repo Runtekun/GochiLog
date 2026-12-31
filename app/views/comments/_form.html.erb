@@ -2,10 +2,14 @@
   <%= form_with model: [review, comment], data: { turbo_stream: true } do |f| %>
     <%= f.label :body, "コメントを書く", class: "block text-xs text-gray-500 mb-1.5" %>
     <div class="flex gap-2 items-end">
-      <%= f.text_area :body, rows: 2, placeholder: "このお店の感想など",
-          class: "flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none" %>
+      <%= f.text_area :body, rows: 2, placeholder: "このお店の感想など", required: true,
+          aria: { invalid: comment.errors[:body].any?, describedby: (comment.errors[:body].any? ? "comment_body_error" : nil) },
+          class: "flex-1 border #{comment.errors[:body].any? ? 'border-red-400' : 'border-gray-300'} rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none" %>
       <%= f.submit "送信",
           class: "h-11 px-5 rounded-xl bg-orange-500 text-white text-sm font-bold hover:bg-orange-600 transition cursor-pointer" %>
     </div>
+    <% if comment.errors[:body].any? %>
+      <p id="comment_body_error" class="mt-1.5 text-xs text-red-600"><%= comment.errors.full_messages_for(:body).first %></p>
+    <% end %>
   <% end %>
 </div>
