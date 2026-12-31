@@ -1,46 +1,45 @@
-<div class="max-w-2xl mx-auto px-4 py-8">
-  <h1 class="text-2xl font-bold text-gray-800 mb-6">通知</h1>
+<% content_for :title, "通知 | GochiLog" %>
+<% chip_on  = "bg-gray-900 text-white border-gray-900 font-bold" %>
+<% chip_off = "bg-white text-gray-700 border-gray-300 hover:bg-gray-50" %>
+<% tabs = { nil => "すべて", "like" => "いいね", "comment" => "コメント", "follow" => "フォロー" } %>
+<% shown_follow_user_ids = Set.new %>
+
+<div class="max-w-3xl mx-auto px-4 py-5 md:py-8">
+  <div class="flex items-baseline gap-2.5 md:gap-3">
+    <h1 class="text-[22px] md:text-[26px] font-bold text-gray-800">通知</h1>
+    <% if @unread_ids.any? %>
+      <span class="text-[13px] md:text-sm font-bold text-orange-800">新着 <%= @unread_ids.size %>件</span>
+    <% end %>
+  </div>
+
+  <nav aria-label="通知の種類で絞り込む" class="mt-3.5 md:mt-4 flex gap-2 overflow-x-auto">
+    <% tabs.each do |kind, label| %>
+      <%= link_to label, notifications_path(kind: kind),
+          aria: { current: (@kind == kind ? "page" : nil) },
+          class: "shrink-0 h-9 md:h-10 px-3.5 md:px-4 inline-flex items-center rounded-full border text-[13px] md:text-sm transition #{@kind == kind ? chip_on : chip_off}" %>
+    <% end %>
+  </nav>
 
   <% if @notifications.empty? %>
-    <p class="text-gray-500 text-sm">通知はありません</p>
+    <p class="py-16 text-center text-sm text-gray-500">
+      <%= @kind ? "この種類の通知はまだありません" : "まだ通知はありません。レビューを投稿すると、いいねやコメントがここに届きます" %>
+    </p>
   <% else %>
-    <div class="space-y-3">
-      <% @notifications.each do |notification| %>
-        <% case notification.action %>
-        <% when "like" %>
-          <%= link_to review_path(notification.review_id), class: "flex items-center gap-3 bg-white rounded-xl shadow-sm p-4 hover:shadow-md transition" do %>
-            <div class="w-9 h-9 rounded-full bg-orange-200 flex items-center justify-center text-orange-600 font-bold text-sm shrink-0">
-              <%= notification.visitor.name.first.upcase %>
-            </div>
-            <p class="text-sm text-gray-700">
-              <span class="font-semibold"><%= notification.visitor.name %></span>さんがあなたのレビューにいいねしました
-            </p>
-            <span class="ml-auto text-xs text-gray-400 shrink-0"><%= notification.created_at.strftime("%m/%d") %></span>
+    <% @notifications.group_by { |n| n.period_label(@unread_ids) }.each do |label, notifications| %>
+      <section class="mt-5 md:mt-6">
+        <h2 class="mb-2 md:mb-2.5 text-[13px] md:text-sm font-bold text-gray-600"><%= label %></h2>
+        <ul class="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+          <% notifications.each do |notification| %>
+            <% show_follow_button = notification.action == "follow" && shown_follow_user_ids.add?(notification.visitor_id).present? %>
+            <%= render "notifications/notification", notification: notification,
+                       unread: @unread_ids.include?(notification.id), show_follow_button: show_follow_button %>
           <% end %>
+        </ul>
+      </section>
+    <% end %>
 
-        <% when "comment" %>
-          <%= link_to review_path(notification.review_id), class: "flex items-center gap-3 bg-white rounded-xl shadow-sm p-4 hover:shadow-md transition" do %>
-            <div class="w-9 h-9 rounded-full bg-orange-200 flex items-center justify-center text-orange-600 font-bold text-sm shrink-0">
-              <%= notification.visitor.name.first.upcase %>
-            </div>
-            <p class="text-sm text-gray-700">
-              <span class="font-semibold"><%= notification.visitor.name %></span>さんがあなたのレビューにコメントしました
-            </p>
-            <span class="ml-auto text-xs text-gray-400 shrink-0"><%= notification.created_at.strftime("%m/%d") %></span>
-          <% end %>
-
-        <% when "follow" %>
-          <%= link_to user_path(notification.visitor_id), class: "flex items-center gap-3 bg-white rounded-xl shadow-sm p-4 hover:shadow-md transition" do %>
-            <div class="w-9 h-9 rounded-full bg-orange-200 flex items-center justify-center text-orange-600 font-bold text-sm shrink-0">
-              <%= notification.visitor.name.first.upcase %>
-            </div>
-            <p class="text-sm text-gray-700">
-              <span class="font-semibold"><%= notification.visitor.name %></span>さんにフォローされました
-            </p>
-            <span class="ml-auto text-xs text-gray-400 shrink-0"><%= notification.created_at.strftime("%m/%d") %></span>
-          <% end %>
-        <% end %>
-      <% end %>
+    <div class="mt-8 flex justify-center">
+      <%= paginate @notifications, window: 1 %>
     </div>
   <% end %>
 </div>
