@@ -1,13 +1,16 @@
+<%# フォローボタン。id は Turbo Stream の差し替え先なので変えない %>
 <div id="follow_<%= user.id %>">
   <% unless current_user == user %>
     <% if current_user.following?(user) %>
       <%= button_to user_follow_path(user), method: :delete,
-          class: "text-sm border border-gray-300 px-4 py-1.5 rounded-lg text-gray-600 hover:bg-gray-50 transition" do %>
+          aria: { label: "#{user.name}さんのフォローを解除" },
+          class: "h-9 px-4 rounded-full border border-gray-300 bg-white text-sm font-bold text-gray-700 hover:bg-gray-50 transition whitespace-nowrap" do %>
         フォロー中
       <% end %>
     <% else %>
       <%= button_to user_follow_path(user), method: :post,
-          class: "text-sm bg-orange-500 text-white px-4 py-1.5 rounded-lg hover:bg-orange-600 transition" do %>
+          aria: { label: "#{user.name}さんをフォロー" },
+          class: "h-9 px-4 rounded-full bg-orange-700 text-sm font-bold text-white hover:bg-orange-800 transition whitespace-nowrap" do %>
         フォロー
       <% end %>
     <% end %>

@@ -1,47 +1,75 @@
-<div class="max-w-lg mx-auto px-4 py-8">
-  <h1 class="text-2xl font-bold text-gray-800 mb-6">プロフィール編集</h1>
+<% content_for :title, "プロフィール編集 | GochiLog" %>
+<% input_class = "w-full h-11 border border-gray-300 rounded-xl px-3.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-orange-400" %>
+<%# 保存に失敗したときは、まだ保存されていない画像を表示できないので、保存済みのものだけ出す %>
+<% has_avatar = resource.avatar.attached? && resource.avatar.attachment.persisted? %>
 
-  <%= form_with model: resource, as: resource_name, url: registration_path(resource_name), html: { method: :put }, data: { turbo: false, controller: "loading-button", action: "submit->loading-button#submit" }, class: "space-y-4" do |f| %>
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <h1 class="text-2xl font-bold text-gray-800">プロフィール編集</h1>
+
+  <%= form_with model: resource, as: resource_name, url: registration_path(resource_name), html: { method: :put },
+      data: { turbo: false, controller: "loading-button", action: "submit->loading-button#submit" },
+      class: "mt-5 bg-white border border-gray-200 rounded-2xl p-6 md:p-8" do |f| %>
     <%= render "devise/shared/error_messages", resource: resource %>
 
-    <div>
-      <label class="block text-sm font-medium text-gray-700 mb-1">表示名</label>
-      <%= f.text_field :name,
-          class: "w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-400",
-          placeholder: "名前を入力" %>
-    </div>
+    <div class="grid grid-cols-1 md:grid-cols-[160px_minmax(0,1fr)] gap-6 md:gap-8">
+      <%# プロフィール画像：アイコンを押すと画像を選べる %>
+      <div class="flex flex-col items-center gap-2.5" data-controller="avatar-preview">
+        <%= f.label :avatar, class: "relative w-32 h-32 rounded-full cursor-pointer group focus-within:ring-2 focus-within:ring-orange-400 focus-within:ring-offset-2" do %>
+          <span class="sr-only">プロフィール画像を選ぶ</span>
+          <% if has_avatar %>
+            <%= image_tag resource.avatar, alt: "", class: "w-32 h-32 rounded-full object-cover",
+                data: { "avatar-preview-target": "image" } %>
+          <% else %>
+            <%= tag.img alt: "", class: "w-32 h-32 rounded-full object-cover hidden",
+                data: { "avatar-preview-target": "image" } %>
+            <span class="w-32 h-32 rounded-full bg-orange-200 text-orange-800 text-5xl font-bold flex items-center justify-center"
+                  data-avatar-preview-target="initial"><%= resource.name.to_s.first&.upcase %></span>
+          <% end %>
+          <span class="absolute right-1 bottom-1 w-10 h-10 rounded-full border-[3px] border-white bg-gray-900 text-white flex items-center justify-center group-hover:bg-gray-700 transition" aria-hidden="true">
+            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          </span>
+          <%= f.file_field :avatar, accept: "image/*", class: "sr-only",
+              data: { "avatar-preview-target": "input", action: "change->avatar-preview#preview" } %>
+        <% end %>
+        <span class="text-[13px] font-bold text-orange-700" aria-hidden="true">写真を変更</span>
+      </div>
 
-    <div>
-      <label class="block text-sm font-medium text-gray-700 mb-1">自己紹介</label>
-      <%= f.text_area :bio, rows: 4,
-          class: "w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-400",
-          placeholder: "自己紹介を書いてください（500文字以内）" %>
-    </div>
-
-    <div>
-      <label class="block text-sm font-medium text-gray-700 mb-1">プロフィール画像</label>
-      <% if resource.avatar.attached? %>
-        <div class="mb-2 flex items-center gap-3">
-          <%= image_tag resource.avatar, class: "w-16 h-16 rounded-full object-cover" %>
-          <p class="text-xs text-gray-400">新しい画像を選択すると変更されます</p>
+      <div class="flex flex-col gap-5">
+        <div>
+          <%= f.label :name, "表示名", class: "block mb-1.5 text-[13px] font-bold text-gray-700" %>
+          <%= f.text_field :name, maxlength: 30, required: true, autocomplete: "nickname",
+              aria: { describedby: "name-help" }, class: input_class %>
+          <p id="name-help" class="mt-1.5 text-xs text-gray-600">30文字まで。ほかの人と同じ名前は使えません</p>
         </div>
-      <% end %>
-      <%= f.file_field :avatar, accept: "image/*",
-          class: "w-full border border-gray-300 rounded-lg px-3 py-2" %>
-    </div>
 
-    <div>
-      <label class="block text-sm font-medium text-gray-700 mb-1">メールアドレス</label>
-      <%= f.email_field :email, autocomplete: "email",
-          class: "w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-400" %>
-    </div>
+        <div data-controller="char-count" data-char-count-max-value="500">
+          <div class="flex items-baseline justify-between mb-1.5">
+            <%= f.label :bio, "自己紹介", class: "text-[13px] font-bold text-gray-700" %>
+            <span class="text-xs text-gray-600" data-char-count-target="count" aria-live="polite"></span>
+          </div>
+          <%= f.text_area :bio, rows: 4, maxlength: 500,
+              placeholder: "例：渋谷のラーメンを食べ歩いています",
+              aria: { describedby: "bio-help" },
+              data: { "char-count-target": "input", action: "input->char-count#update" },
+              class: "w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-[15px] leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-orange-400" %>
+          <p id="bio-help" class="mt-1.5 text-xs text-gray-600">よく行くエリアや好きなジャンルを書くと、好みの合う人が見つけやすくなります</p>
+        </div>
 
-    <div class="flex gap-3">
-      <%= f.submit "保存する",
-          data: { "loading-button-target": "button" },
-          class: "flex-1 bg-orange-500 text-white py-3 rounded-lg font-medium hover:bg-orange-600 cursor-pointer" %>
-      <%= link_to "キャンセル", user_path(current_user),
-          class: "flex-1 text-center border border-gray-300 py-3 rounded-lg text-gray-600 hover:bg-gray-50" %>
+        <div>
+          <%= f.label :email, "メールアドレス", class: "block mb-1.5 text-[13px] font-bold text-gray-700" %>
+          <%= f.email_field :email, autocomplete: "email", required: true,
+              aria: { describedby: "email-help" }, class: input_class %>
+          <p id="email-help" class="mt-1.5 text-xs text-gray-600">ほかの人には表示されません</p>
+        </div>
+
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
+          <%= link_to "キャンセル", user_path(current_user),
+              class: "h-11 px-6 flex items-center justify-center border border-gray-300 rounded-xl text-[15px] text-gray-700 hover:bg-gray-50 transition" %>
+          <%= f.submit "保存する",
+              data: { "loading-button-target": "button" },
+              class: "h-11 px-7 rounded-xl bg-orange-700 text-[15px] font-bold text-white hover:bg-orange-800 cursor-pointer transition" %>
+        </div>
+      </div>
     </div>
   <% end %>
 </div>
