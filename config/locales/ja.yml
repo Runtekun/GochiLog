@@ -14,3 +14,5 @@ ja:
         email: "メールアドレス"
         password: "パスワード"
         password_confirmation: "パスワード（確認）"
+      comment:
+        body: "コメント"
