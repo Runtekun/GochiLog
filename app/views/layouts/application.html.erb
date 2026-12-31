@@ -19,6 +19,9 @@
     <meta name="twitter:description" content="お気に入りのお店をレビューしよう">
     <meta name="twitter:image" content="<%= image_url("ogp.png") %>">
 
+    <%# お店の写真を Google から取りに行くときに使う（地図と同じブラウザ用のキー） %>
+    <meta name="google-maps-api-key" content="<%= ENV['GOOGLE_MAPS_API_KEY'] %>">
+
     <%= yield :head %>
 
     <link rel="manifest" href="/manifest.json">
