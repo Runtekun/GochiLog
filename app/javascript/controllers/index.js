@@ -21,3 +21,9 @@ application.register("avatar-preview", AvatarPreviewController)
 
 import CharCountController from "./char_count_controller"
 application.register("char-count", CharCountController)
+
+import ShopPhotoController from "./shop_photo_controller"
+application.register("shop-photo", ShopPhotoController)
+
+import ShopPhotosController from "./shop_photos_controller"
+application.register("shop-photos", ShopPhotosController)

@@ -12,9 +12,17 @@
 
   <%# 上段：写真 ＋ お店の情報 %>
   <div class="mt-2 grid gap-6 lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)] lg:gap-10 lg:items-start">
-    <div class="-mx-4 sm:mx-0 aspect-[4/3] bg-orange-50 sm:rounded-2xl overflow-hidden">
+    <%# 上の写真は投稿者の写真。投稿者の写真がなければ、お店の写真（Google）を1枚出す %>
+    <% use_shop_photo = !@review.image.attached? && shop.place_id.present? %>
+    <div class="relative -mx-4 sm:mx-0 aspect-[4/3] bg-orange-50 sm:rounded-2xl overflow-hidden"
+         <% if use_shop_photo %>data-controller="shop-photo" data-shop-photo-place-id-value="<%= shop.place_id %>" data-shop-photo-max-width-value="1280"<% end %>>
       <%= image_tag (@review.image.attached? ? @review.image : "ogp.png"),
-          alt: shop.name, class: "w-full h-full object-cover" %>
+          alt: shop.name, data: { shop_photo_target: "image" },
+          class: "w-full h-full object-cover #{'opacity-0 transition duration-300' if use_shop_photo}" %>
+      <% if use_shop_photo %>
+        <a data-shop-photo-target="credit" target="_blank" rel="noopener noreferrer"
+           class="hidden absolute right-2 bottom-2 max-w-[85%] truncate px-2 py-0.5 rounded bg-black/60 text-xs text-white hover:underline"></a>
+      <% end %>
     </div>
 
     <div class="flex flex-col gap-5">
@@ -105,6 +113,43 @@
       </aside>
     <% end %>
   </div>
+
+  <%# お店の写真（Google マップの写真を最大5枚） %>
+  <% if shop.place_id.present? %>
+    <section class="mt-12" hidden aria-labelledby="shop-photos-heading"
+             data-controller="shop-photos" data-shop-photos-place-id-value="<%= shop.place_id %>">
+      <div class="flex items-baseline justify-between mb-3">
+        <h2 id="shop-photos-heading" class="text-lg font-bold text-gray-800">お店の写真</h2>
+        <p class="text-xs text-gray-500">
+          <span data-shop-photos-target="counter">1</span> / <span data-shop-photos-target="total"></span> · Google マップより
+        </p>
+      </div>
+      <div class="relative max-w-3xl">
+        <ul data-shop-photos-target="track" data-action="scroll->shop-photos#onScroll keydown->shop-photos#onKeydown"
+            tabindex="0" aria-label="お店の写真（左右の矢印キーで切り替え）"
+            class="flex overflow-x-auto snap-x snap-mandatory rounded-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"></ul>
+        <button type="button" data-shop-photos-target="prev" data-action="shop-photos#prev" aria-label="前の写真"
+                class="absolute left-2 top-[calc(50%-14px)] -translate-y-1/2 w-11 h-11 rounded-full bg-white/90 shadow flex items-center justify-center text-gray-800 hover:bg-white disabled:opacity-0 transition">
+          <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button type="button" data-shop-photos-target="next" data-action="shop-photos#next" aria-label="次の写真"
+                class="absolute right-2 top-[calc(50%-14px)] -translate-y-1/2 w-11 h-11 rounded-full bg-white/90 shadow flex items-center justify-center text-gray-800 hover:bg-white disabled:opacity-0 transition">
+          <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <div data-shop-photos-target="dots" class="mt-3 flex justify-center gap-2"></div>
+      </div>
+      <template data-shop-photos-target="slideTemplate">
+        <li class="snap-start shrink-0 w-full">
+          <figure>
+            <div class="aspect-[16/10] bg-orange-50 rounded-2xl overflow-hidden">
+              <img alt="" class="w-full h-full object-cover">
+            </div>
+            <figcaption class="mt-1.5 text-xs text-gray-500">写真: <a data-role="credit" target="_blank" rel="noopener noreferrer" class="hover:underline"></a></figcaption>
+          </figure>
+        </li>
+      </template>
+    </section>
+  <% end %>
 
   <%# 同じジャンルのお店 %>
   <% if @same_genre_reviews.any? %>

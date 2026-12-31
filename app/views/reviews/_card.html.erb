@@ -9,19 +9,29 @@
 <% show_user = local_assigns.fetch(:show_user, true) %>
 <% area = review_area(review.shop.address) %>
 
-<div class="group bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-md transition h-full flex flex-col">
-  <%= link_to review_path(review), class: "block" do %>
-    <div class="relative aspect-[4/3] bg-orange-50 overflow-hidden">
-      <%= image_tag (review.image.attached? ? review.image : "ogp.png"),
-          alt: review.shop.name, loading: "lazy",
-          class: "w-full h-full object-cover group-hover:scale-105 transition duration-300" %>
-      <% if review.genre %>
-        <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-medium <%= genre_badge_class(review.genre.name) %>">
-          <%= review.genre.name %>
-        </span>
-      <% end %>
-    </div>
+<% place_id = review.shop.place_id %>
 
+<div class="group bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-md transition h-full flex flex-col">
+  <%# 写真：お店の写真（Google）を優先し、取れなければ投稿者の写真、それもなければ仮の画像 %>
+  <div class="relative aspect-[4/3] bg-orange-50 overflow-hidden"
+       <% if place_id.present? %>data-controller="shop-photo" data-shop-photo-place-id-value="<%= place_id %>"<% end %>>
+    <%= link_to review_path(review), class: "block w-full h-full", tabindex: -1, aria: { hidden: true } do %>
+      <%= image_tag (review.image.attached? ? review.image : "ogp.png"),
+          alt: "", loading: "lazy", data: { shop_photo_target: "image" },
+          class: "w-full h-full object-cover group-hover:scale-105 transition duration-300 #{'opacity-0' if place_id.present?}" %>
+    <% end %>
+    <% if review.genre %>
+      <span class="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-medium <%= genre_badge_class(review.genre.name) %>">
+        <%= review.genre.name %>
+      </span>
+    <% end %>
+    <% if place_id.present? %>
+      <a data-shop-photo-target="credit" target="_blank" rel="noopener noreferrer"
+         class="hidden absolute right-1.5 bottom-1.5 max-w-[85%] truncate px-1.5 py-0.5 rounded bg-black/60 text-[10px] text-white hover:underline"></a>
+    <% end %>
+  </div>
+
+  <%= link_to review_path(review), class: "block" do %>
     <div class="px-3 pt-3">
       <h3 class="font-bold text-gray-800 text-sm md:text-base truncate"><%= review.shop.name %></h3>
       <p class="mt-0.5 text-xs text-gray-500 truncate">
