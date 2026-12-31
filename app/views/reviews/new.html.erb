@@ -20,7 +20,17 @@
     <input type="hidden" name="latitude" id="latitude">
     <input type="hidden" name="longitude" id="longitude">
     <input type="hidden" name="address" id="address">
-    <input type="hidden" name="shop_photo_url" id="shop_photo_url">
+    <%# Google の候補から選んだお店の番号。同じお店のレビューを1つのお店にまとめるのに使う %>
+    <input type="hidden" name="place_id" id="place_id">
+    <% if @review.errors.any? %>
+      <div class="bg-red-50 border border-red-200 rounded-lg px-4 py-3" role="alert">
+        <ul class="list-disc list-inside text-sm text-red-600 space-y-0.5">
+          <% @review.errors.full_messages.uniq.each do |message| %>
+            <li><%= message %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
 
     <div>
       <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -110,8 +120,13 @@ function initMap() {
 
   const autocomplete = new google.maps.places.Autocomplete(
     document.getElementById("shop_name"),
-    { types: ["establishment"], fields: ["name", "geometry", "formatted_address", "photos"] }
+    { types: ["establishment"], fields: ["place_id", "name", "geometry", "formatted_address"] }
   );
+
+  // 候補から選ばずに店名を打ち直したら、別のお店として扱う
+  document.getElementById("shop_name").addEventListener("input", () => {
+    document.getElementById("place_id").value = "";
+  });
 
   autocomplete.addListener("place_changed", () => {
     const place = autocomplete.getPlace();
@@ -119,13 +134,7 @@ function initMap() {
 
     document.getElementById("shop_name").value = place.name;
     document.getElementById("address").value = place.formatted_address || "";
-
-    if (place.photos && place.photos.length > 0) {
-      const photoUrl = place.photos[0].getUrl({ maxWidth: 800, maxHeight: 600 });
-      document.getElementById("shop_photo_url").value = photoUrl;
-    } else {
-      document.getElementById("shop_photo_url").value = "";
-    }
+    document.getElementById("place_id").value = place.place_id || "";
 
     const lat = place.geometry.location.lat();
     const lng = place.geometry.location.lng();
@@ -148,6 +157,8 @@ function initMap() {
   map.addListener("click", (event) => {
     const lat = event.latLng.lat();
     const lng = event.latLng.lng();
+    // 地図で場所を決めたときは、Google のお店とは結びつけない
+    document.getElementById("place_id").value = "";
 
     document.getElementById("latitude").value = lat;
     document.getElementById("longitude").value = lng;
