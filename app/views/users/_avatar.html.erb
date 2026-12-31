@@ -1,0 +1,14 @@
+<%#
+  ユーザーのアイコン（画像がなければ名前の1文字目）
+  locals:
+    user       - 表示するユーザー
+    size_class - 大きさのクラス（例: "w-12 h-12"）
+    text_class - 1文字目の文字サイズ（例: "text-lg"）
+%>
+<% if user.avatar.attached? %>
+  <%= image_tag user.avatar, alt: "", class: "#{size_class} rounded-full object-cover shrink-0" %>
+<% else %>
+  <span class="<%= size_class %> <%= text_class %> rounded-full bg-orange-200 text-orange-800 font-bold flex items-center justify-center shrink-0">
+    <%= user.name.first.upcase %>
+  </span>
+<% end %>

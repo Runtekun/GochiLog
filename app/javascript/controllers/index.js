@@ -15,3 +15,9 @@ application.register("mobile-menu", MobileMenuController)
 
 import LoadingButtonController from "./loading_button_controller"
 application.register("loading-button", LoadingButtonController)
+
+import AvatarPreviewController from "./avatar_preview_controller"
+application.register("avatar-preview", AvatarPreviewController)
+
+import CharCountController from "./char_count_controller"
+application.register("char-count", CharCountController)

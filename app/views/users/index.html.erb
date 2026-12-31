@@ -1,29 +1,88 @@
-<div class="max-w-4xl mx-auto px-4 py-8">
-  <h1 class="text-2xl font-bold text-gray-800 mb-6">ユーザー一覧</h1>
+<% content_for :title, "ユーザーを探す | GochiLog" %>
+<% chip_on  = "bg-gray-900 text-white border-gray-900 font-bold" %>
+<% chip_off = "bg-white text-gray-700 border-gray-300 hover:bg-gray-50" %>
+<% sort_labels = { "posts" => "おすすめ", "new" => "新しい人", "following" => "フォロー中" } %>
 
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-    <% @users.each do |user| %>
-      <div class="bg-white rounded-xl shadow p-4 flex items-center gap-4">
-        <%= link_to user_path(user), class: "flex items-center gap-4 flex-1 min-w-0" do %>
-          <% if user.avatar.attached? %>
-            <%= image_tag user.avatar, class: "w-14 h-14 rounded-full object-cover flex-shrink-0" %>
-          <% else %>
-            <div class="w-14 h-14 rounded-full bg-orange-200 flex items-center justify-center text-orange-600 font-bold text-xl flex-shrink-0">
-              <%= user.name.first.upcase %>
+<div class="max-w-6xl mx-auto px-4 py-8">
+  <h1 class="text-2xl font-bold text-gray-800">ユーザーを探す</h1>
+  <p class="mt-1 text-sm text-gray-600">好みの合う人をフォローすると、一覧に投稿が届きます</p>
+
+  <div class="mt-5 flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
+    <%= form_with url: users_path, method: :get, class: "md:w-[420px]", role: "search" do |f| %>
+      <%= hidden_field_tag :sort, @sort %>
+      <div class="h-11 flex items-center gap-2.5 px-3.5 bg-white border border-gray-300 rounded-xl focus-within:ring-2 focus-within:ring-orange-400">
+        <svg aria-hidden="true" class="w-[18px] h-[18px] text-gray-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <%= label_tag :q, "ユーザーを名前で探す", class: "sr-only" %>
+        <%= search_field_tag :q, @query, placeholder: "名前で探す", autocomplete: "off",
+            class: "flex-1 min-w-0 border-0 p-0 bg-transparent text-[15px] focus:ring-0 focus:outline-none" %>
+      </div>
+    <% end %>
+
+    <nav aria-label="並び替え" class="flex gap-2 overflow-x-auto">
+      <% sort_labels.each do |key, label| %>
+        <%= link_to label, users_path(sort: key, q: @query.presence),
+            aria: { current: (@sort == key ? "page" : nil) },
+            class: "shrink-0 h-10 px-4 inline-flex items-center rounded-full border text-sm transition #{@sort == key ? chip_on : chip_off}" %>
+      <% end %>
+    </nav>
+  </div>
+
+  <% if @users.empty? %>
+    <p class="py-16 text-center text-sm text-gray-500">
+      <% if @query.present? %>
+        「<%= @query %>」に当てはまるユーザーは見つかりませんでした
+      <% elsif @sort == "following" %>
+        まだ誰もフォローしていません。気になる人をフォローしてみましょう
+      <% else %>
+        まだユーザーがいません
+      <% end %>
+    </p>
+  <% else %>
+    <div class="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5">
+      <% @users.each do |user| %>
+        <% summary = @summaries[user.id] %>
+        <div class="bg-white border border-gray-200 rounded-2xl p-4 lg:p-5 flex flex-col">
+          <div class="flex items-center gap-3">
+            <%= link_to user_path(user), class: "flex-1 min-w-0 flex items-center gap-3 group" do %>
+              <%= render "users/avatar", user: user, size_class: "w-[52px] h-[52px]", text_class: "text-xl" %>
+              <span class="min-w-0">
+                <span class="block text-[17px] font-bold text-gray-800 truncate group-hover:underline"><%= user.name %></span>
+                <span class="block text-[13px] text-gray-600" data-user-id="<%= user.id %>">
+                  投稿 <%= summary.posts_count %> · フォロワー <span data-followers-count="<%= user.id %>"><%= summary.followers_count %></span>
+                </span>
+              </span>
+            <% end %>
+            <div class="shrink-0"><%= render "follows/follow_button", user: user %></div>
+          </div>
+
+          <p class="mt-3 text-sm leading-relaxed text-gray-700 truncate">
+            <%= user.bio.presence || "自己紹介はまだありません" %>
+          </p>
+
+          <% if summary.top_genres.any? %>
+            <div class="mt-2.5 flex flex-wrap gap-1.5">
+              <% summary.top_genres.each do |genre, count| %>
+                <span class="text-xs text-orange-800 bg-orange-100 px-2.5 py-0.5 rounded-full"><%= genre.name %> <%= count %></span>
+              <% end %>
             </div>
           <% end %>
 
-          <div class="min-w-0">
-            <p class="font-bold text-gray-800 truncate"><%= user.name %></p>
-            <p class="text-sm text-gray-500 truncate"><%= user.bio.present? ? user.bio : "自己紹介はまだありません" %></p>
-            <p class="text-xs text-gray-400 mt-1" data-user-id="<%= user.id %>">
-              フォロワー <span data-followers-count="<%= user.id %>"><%= user.followers.count %></span> · フォロー中 <span data-following-count="<%= user.id %>"><%= user.following.count %></span>
-            </p>
-          </div>
-        <% end %>
+          <% if summary.recent_reviews.any? %>
+            <div class="mt-3 grid grid-cols-3 gap-1.5">
+              <% summary.recent_reviews.each do |review| %>
+                <%= link_to review_path(review), class: "block aspect-square rounded-lg overflow-hidden bg-orange-50" do %>
+                  <%= image_tag review.image, alt: "", loading: "lazy", class: "w-full h-full object-cover hover:scale-105 transition duration-300" %>
+                <% end %>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
 
-        <%= render "follows/follow_button", user: user %>
-      </div>
-    <% end %>
-  </div>
+    <div class="mt-8 flex flex-col items-center gap-2">
+      <%= paginate @users, window: 1 %>
+      <p class="text-xs text-gray-500">全<%= @users.total_count %>人中 <%= @users.offset_value + 1 %>〜<%= @users.offset_value + @users.size %>人</p>
+    </div>
+  <% end %>
 </div>
